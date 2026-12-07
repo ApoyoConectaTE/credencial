@@ -87,62 +87,161 @@
     }
   }
 
-  .tab-content {
-    display: none;
+  /* Agrupador de cursos por bolsa (desplegable) */
+  .bolsa {
+    margin: 0;
+
+    summary {
+      --flecha-size: 30px;
+
+      display: flex;
+      align-items: center;
+      min-height: 100px;
+      padding: var(--gap) calc(var(--flecha-size) + var(--gap));
+      border-bottom: 1px solid var(--color-primary);
+      color: var(--color-primary);
+      text-align: center;
+      /* El relleno tarda ~0.3s en llegar al texto y ~0.8s en cubrirlo (o liberarlo):
+         el color cambia en ese intervalo, tanto al abrir como al cerrar. */
+      transition: color 0.4s ease-in-out 0.3s;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      /* Relleno negro al abrir, con la misma animación que los botones de curso */
+      &::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 0;
+        background-color: var(--color-primary);
+        transition: width 1s ease-in-out;
+      }
+
+      .bolsa-info {
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--gap) / 4);
+        width: 100%;
+      }
+
+      .bolsa-nombre {
+        font-weight: var(--font-weight-bold);
+      }
+
+      .bolsa-descripcion {
+        font-size: calc(var(--font-size) - 2px);
+      }
+
+      /* Flecha enmarcada en un cuadro, arriba a la derecha */
+      .arrow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        top: 0;
+        right: 0;
+        width: var(--flecha-size);
+        height: var(--flecha-size);
+        transform: none;
+        color: var(--color-primary);
+        border-left: 1px solid currentColor;
+        border-bottom: 1px solid currentColor;
+        /* Al cerrar, el relleno negro sale por la derecha al final:
+           se espera a que se retire antes de volver la flecha a negro. */
+        transition: color 0.3s ease-in-out 0.7s;
+
+        svg {
+          transition: transform 0.3s ease;
+        }
+      }
+    }
+
+    &[open] {
+      margin: 0;
+
+      > summary {
+        color: #ffffff;
+
+        &::before {
+          width: 100%;
+        }
+
+        .arrow {
+          transform: none;
+          color: #ffffff;
+          /* Al abrir, el relleno entra por la derecha: la flecha cambia de inmediato. */
+          transition: color 0.3s ease-in-out;
+
+          svg {
+            transform: rotate(180deg);
+          }
+        }
+      }
+    }
+
+    .bolsa-cursos {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+      margin-left: var(--gap);
+      padding: var(--gap) 0 0 var(--gap);
+      border-left: 2px solid var(--color-primary);
+    }
   }
 }
 
-/* Show tab content when corresponding radio button is checked */
-#tab1:checked ~ #content1,
-#tab2:checked ~ #content2,
-#tab3:checked ~ #content3,
-#tab4:checked ~ #content4,
-#tab5:checked ~ #content5,
-#tab6:checked ~ #content6,
-#tab7:checked ~ #content7,
-#tab8:checked ~ #content8,
-#tab9:checked ~ #content9,
-#tab10:checked ~ #content10,
-#tab11:checked ~ #content11,
-#tab12:checked ~ #content12,
-#tab13:checked ~ #content13 {
-  display: block;
-}
-
-#tab1:checked ~ .tab-labels label[for="tab1"],
-#tab2:checked ~ .tab-labels label[for="tab2"],
-#tab3:checked ~ .tab-labels label[for="tab3"],
-#tab4:checked ~ .tab-labels label[for="tab4"],
-#tab5:checked ~ .tab-labels label[for="tab5"],
-#tab6:checked ~ .tab-labels label[for="tab6"],
-#tab7:checked ~ .tab-labels label[for="tab7"],
-#tab8:checked ~ .tab-labels label[for="tab8"],
-#tab9:checked ~ .tab-labels label[for="tab9"],
-#tab10:checked ~ .tab-labels label[for="tab10"],
-#tab11:checked ~ .tab-labels label[for="tab11"],
-#tab12:checked ~ .tab-labels label[for="tab12"],
-#tab13:checked ~ .tab-labels label[for="tab13"] {
+/* Curso activo en el menú lateral (el radio va justo antes de su label) */
+.tab-labels input[type="radio"]:checked + label {
   color: #ffffff;
 
   &::before {
     width: 100%;
   }
+
+  .ca {
+    visibility: visible;
+    border-bottom: 1px solid #fff;
+    width: 30px;
+  }
 }
 
-#tab1:checked ~ .tab-labels label[for="tab1"] .ca,
-#tab2:checked ~ .tab-labels label[for="tab2"] .ca,
-#tab3:checked ~ .tab-labels label[for="tab3"] .ca,
-#tab4:checked ~ .tab-labels label[for="tab4"] .ca,
-#tab5:checked ~ .tab-labels label[for="tab5"] .ca,
-#tab6:checked ~ .tab-labels label[for="tab6"] .ca,
-#tab7:checked ~ .tab-labels label[for="tab7"] .ca,
-#tab8:checked ~ .tab-labels label[for="tab8"] .ca,
-#tab9:checked ~ .tab-labels label[for="tab9"] .ca,
-#tab10:checked ~ .tab-labels label[for="tab10"] .ca,
-#tab11:checked ~ .tab-labels label[for="tab11"] .ca,
-#tab12:checked ~ .tab-labels label[for="tab12"] .ca,
-#tab13:checked ~ .tab-labels label[for="tab13"] .ca {
-  visibility: visible;
-  border-bottom: 1px solid #fff;
-  width: 30px;
+/* Pestañas horizontales por agrupador */
+.horizontal-tabs {
+  /* reset.css define [hidden] en la capa más baja; aquí se asegura que gane */
+  [hidden] {
+    display: none !important;
+  }
+}
+
+.horizontal-tab-labels {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  border-bottom: 1px solid var(--color-primary);
+  margin-bottom: calc(var(--gap) * 2);
+
+  input[type="radio"] {
+    display: none;
+  }
+
+  label {
+    padding: 10px 20px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    margin-bottom: -1px;
+    font-size: var(--font-size);
+    font-weight: var(--font-weight-bold);
+    transition:
+      background-color 0.3s,
+      border-color 0.3s;
+  }
+
+  input[type="radio"]:checked + label {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+    color: #ffffff;
+  }
 }

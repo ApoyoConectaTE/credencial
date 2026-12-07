@@ -4,6 +4,9 @@ const credencial =
 const cursos =
   "https://docs.google.com/spreadsheets/d/e/2PACX-1vRIk9-wyk1WyU_4lTWjLucuXSHAYXGsgu0gAhynPQXccaPfe6ANyGtcxPf1jcLDX0dA2Eb9OiE8N5T5/pub?gid=1938613270&single=true&output=csv";
 
+const bolsas =
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vRIk9-wyk1WyU_4lTWjLucuXSHAYXGsgu0gAhynPQXccaPfe6ANyGtcxPf1jcLDX0dA2Eb9OiE8N5T5/pub?gid=1748874256&single=true&output=csv";
+
 window.addEventListener("DOMContentLoaded", init);
 
 const loaderElem = document.querySelector(".loader");
@@ -12,64 +15,183 @@ const credencialCreditosElem = document.querySelector("#credencialCreditos");
 const credencialLogroElem = document.querySelector("#credencialLogro");
 const credencialJustificacionElem = document.querySelector("#credencialJustificacion");
 const credencialCriteriosElem = document.querySelector("#credencialCriterios");
-const labelsElem = document.querySelector("#labels");
-
-let infoCredencial;
-let infoCursos;
+const tabsContainerElem = document.querySelector("#tabs-container");
 
 function init() {
-  Papa.parse(credencial, {
-    download: true,
-    header: true,
-    complete: getInfoCredencial,
+  // Las bolsas son opcionales: si su hoja no carga, los cursos se pintan sin agrupar.
+  const cargaBolsas = parseCsv(bolsas).catch((error) => {
+    console.warn("No se pudieron cargar las bolsas; se muestran los cursos sin agrupar.", error);
+    return [];
+  });
+
+  Promise.all([parseCsv(credencial), parseCsv(cursos), cargaBolsas])
+    .then(([infoCredencial, infoCursos, infoBolsas]) => printInfo(infoCredencial, infoCursos, infoBolsas))
+    .catch((error) => console.error("Error cargando la información de la credencial:", error));
+}
+
+function parseCsv(url) {
+  return new Promise((resolve, reject) => {
+    Papa.parse(url, {
+      download: true,
+      header: true,
+      // "greedy" también descarta filas con solo separadores (",,"), que Sheets suele exportar.
+      skipEmptyLines: "greedy",
+      complete: (result) => resolve(result.data),
+      error: reject,
+    });
   });
 }
 
-function getInfoCredencial(dataCredencial) {
-  Papa.parse(cursos, {
-    download: true,
-    header: true,
-    complete: getInfoCursos,
-  });
-
-  infoCredencial = dataCredencial.data;
-}
-
-function getInfoCursos(dataCursos) {
-  infoCursos = dataCursos.data;
-  printInfo(infoCredencial, infoCursos);
-}
-
-function printInfo(credencial, cursos) {
-  let radios = "";
-  let labels = "";
-  let contents = "";
-
-  if (credencial != null || cursos != null) {
+function printInfo(credencial, cursos, bolsas) {
+  if (credencial?.length && cursos?.length) {
     credencialTituloElem.innerHTML = credencial[0].Nombre;
     credencialCreditosElem.innerHTML = credencial[0].Creditos;
     credencialLogroElem.innerHTML = credencial[0].Logro;
     credencialJustificacionElem.innerHTML = createLi(credencial[0].Justificacion);
     credencialCriterios.innerHTML = credencial[0].Criterios;
 
-    for (let index = 0; index < credencial[0].Cursos; index++) {
-      radios += createRadio(index);
-      labels += createLabel(index, cursos[index]);
-      contents += createContent(index, cursos[index]);
-    }
+    const cursosValidos = cursos.filter((curso) => curso.Nombre?.trim());
+    const agrupadores = agruparPor(cursosValidos, (curso) => curso.Agrupador?.trim() || "Otros cursos");
 
-    insertBefore(labelsElem, radios);
-    insertAfter(labelsElem, contents);
-    labelsElem.innerHTML = labels;
-    checkradio();
+    tabsContainerElem.innerHTML = createAgrupadores(agrupadores, bolsas ?? []);
+    tabsContainerElem.addEventListener("change", mostrarPanelSeleccionado);
     hideLoader();
   }
 }
 
-function createContent(Id, curso) {
-  let contentId = Id + 1;
+/** Agrupa conservando el orden en que aparece cada clave por primera vez. */
+function agruparPor(lista, obtenerClave) {
+  const grupos = new Map();
+  lista.forEach((item) => {
+    const clave = obtenerClave(item);
+    if (!grupos.has(clave)) grupos.set(clave, []);
+    grupos.get(clave).push(item);
+  });
+  return [...grupos];
+}
+
+/**
+ * Pestañas horizontales: una por cada valor de la columna Agrupador.
+ * Cada pestaña tiene su propio menú lateral de cursos y bolsas.
+ */
+function createAgrupadores(agrupadores, bolsas) {
+  let labels = "";
+  let panels = "";
+
+  agrupadores.forEach(([nombre, cursosAgrupador], index) => {
+    const idAgrupador = `agrupador-${index}`;
+    const esPrimero = index === 0;
+
+    labels += createRadio(idAgrupador, "agrupadores", `panel-${idAgrupador}`, esPrimero);
+    labels += `<label for="${idAgrupador}">${nombre}</label>`;
+    panels += `
+      <div id="panel-${idAgrupador}" class="horizontal-tab-content" ${esPrimero ? "" : "hidden"}>
+        ${createCursosAgrupador(idAgrupador, cursosAgrupador, bolsas)}
+      </div>`;
+  });
+
+  // Con un solo agrupador la barra de pestañas no aporta nada.
+  return `
+    <div class="col-12 horizontal-tabs">
+      <div class="horizontal-tab-labels" ${agrupadores.length > 1 ? "" : "hidden"}>${labels}</div>
+      <div class="horizontal-tab-contents">${panels}</div>
+    </div>
+  `;
+}
+
+function createCursosAgrupador(idAgrupador, cursosAgrupador, bolsas) {
+  const items = cursosAgrupador.map((curso, index) => ({ id: `${idAgrupador}-curso-${index}`, curso }));
+  const contents = items.map(({ id, curso }, index) => createContent(id, curso, index !== 0)).join("");
+
+  return `
+    <div class="tabs row">
+      <div class="tab-labels col-4 p-r-3 m-b-3">${createMenu(items, bolsas, `cursos-${idAgrupador}`)}</div>
+      <div class="col-8">${contents}</div>
+    </div>
+  `;
+}
+
+/**
+ * Construye el menú lateral respetando el orden de la hoja de cursos:
+ * los cursos sin bolsa se pintan como botón individual y los cursos de una
+ * misma bolsa se agrupan en un desplegable, ubicado donde aparece su primer curso.
+ */
+function createMenu(items, bolsas, nombreRadio) {
+  const bolsasPorId = new Map(
+    bolsas
+      .map((bolsa) => [String(bolsa.id ?? "").trim(), bolsa])
+      .filter(([id]) => id !== "")
+  );
+  const grupos = [];
+  const gruposPorBolsa = new Map();
+
+  items.forEach((item) => {
+    const idBolsa = String(item.curso.Bolsa ?? "").trim();
+    // Un curso sin bolsa (o con una bolsa que no existe) se pinta como botón individual.
+    const bolsa = idBolsa ? bolsasPorId.get(idBolsa) : undefined;
+
+    if (!bolsa) {
+      grupos.push({ bolsa: null, items: [item] });
+      return;
+    }
+
+    if (!gruposPorBolsa.has(idBolsa)) {
+      const grupo = { bolsa, items: [] };
+      gruposPorBolsa.set(idBolsa, grupo);
+      grupos.push(grupo);
+    }
+    gruposPorBolsa.get(idBolsa).items.push(item);
+  });
+
+  const idSeleccionado = items[0]?.id;
+  const createBoton = ({ id, curso }) =>
+    createRadio(id, nombreRadio, `contenido-${id}`, id === idSeleccionado) + createLabel(id, curso);
+
+  return grupos
+    .map(({ bolsa, items: itemsGrupo }) => {
+      if (!bolsa) return createBoton(itemsGrupo[0]);
+      // Si la bolsa contiene el curso seleccionado por defecto, se muestra abierta.
+      const abierta = itemsGrupo.some(({ id }) => id === idSeleccionado);
+      return createBolsa(bolsa, itemsGrupo.map(createBoton).join(""), abierta, `bolsas-${nombreRadio}`);
+    })
+    .join("");
+}
+
+/** Muestra el panel asociado al radio seleccionado y oculta los demás del mismo nivel. */
+function mostrarPanelSeleccionado(event) {
+  const panel = document.getElementById(event.target.dataset?.panel);
+  if (!panel) return;
+  for (const hermano of panel.parentElement.children) {
+    hermano.hidden = hermano !== panel;
+  }
+}
+
+/**
+ * Las bolsas de un mismo menú comparten `name`: el navegador mantiene abierta
+ * solo una a la vez (al abrir una, cierra la otra).
+ */
+function createBolsa(bolsa, botones, abierta, nombreGrupo) {
+  return `
+    <details class="bolsa" name="${nombreGrupo}" ${abierta ? "open" : ""}>
+      <summary class="border">
+        <div class="bolsa-info">
+          <p class="bolsa-nombre">${bolsa.Nombre}</p>
+          ${bolsa.Descripcion ? `<p class="bolsa-descripcion">${bolsa.Descripcion}</p>` : ""}
+        </div>
+        <span class="arrow">
+          <svg focusable="false" fill="currentColor" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"></path>
+          </svg>
+        </span>
+      </summary>
+      <div class="bolsa-cursos">${botones}</div>
+    </details>
+  `;
+}
+
+function createContent(id, curso, oculto) {
   let content = `
-    <div id="content${contentId}" class="col-8 tab-content">
+    <div id="contenido-${id}" class="tab-content" ${oculto ? "hidden" : ""}>
               <h1 class="lined m-b-2">${curso.Nombre}</h1>
               <h2 class="icon left m-b-2"><img src="img/icons/icon-obtiene.png" alt=""> Descripción</h2>
               <p class="m-b-2">${curso.Descripcion}</p>
@@ -144,10 +266,9 @@ function createContent(Id, curso) {
   return content;
 }
 
-function createLabel(Id, curso) {
-  let labelId = Id + 1;
+function createLabel(id, curso) {
   let labelElement = `
-    <label for="tab${labelId}" class="border">
+    <label for="${id}" class="border">
                 <h5 class="number ${curso.Requisito} m-0">${curso.Orden}</h5>
                 <p>${curso.Nombre}</p>
                 <div class="actions">
@@ -165,24 +286,8 @@ function createLabel(Id, curso) {
   return labelElement;
 }
 
-function checkradio() {
-  const radioButtons = document.getElementsByName("tabs");
-  radioButtons[0].defaultChecked = true;
-}
-
-function insertBefore(el, htmlString) {
-  el.insertAdjacentHTML("beforebegin", htmlString);
-}
-
-function insertAfter(el, htmlString) {
-  el.insertAdjacentHTML("afterEnd", htmlString);
-}
-
-function createRadio(Id) {
-  let radioId = Id + 1;
-  let radioElement = `<input type="radio" id="tab${radioId}" name="tabs">`;
-
-  return radioElement;
+function createRadio(id, name, panelId, checked = false) {
+  return `<input type="radio" id="${id}" name="${name}" data-panel="${panelId}" ${checked ? "checked" : ""}>`;
 }
 
 function createLi(data) {
