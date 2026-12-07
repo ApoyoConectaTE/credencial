@@ -12,11 +12,11 @@ Qué columnas tiene cada hoja y qué se ve en la página según cómo se llenen:
 1. `credencial.html` carga [PapaParse](https://www.papaparse.com/) y `js/master.js`.
 2. `js/master.js` descarga en CSV las tres hojas publicadas del Excel:
 
-   | Hoja | Constante en `master.js` | Contenido |
-   | --- | --- | --- |
-   | Credencial | `credencial` | Título, créditos, logro, justificación y criterios (solo la primera fila) |
-   | Cursos | `cursos` | Un curso por fila |
-   | Bolsas | `bolsas` | Grupos de cursos del menú lateral (opcional) |
+   | Hoja       | Constante en `master.js` | Contenido                                                                 |
+   | ---------- | ------------------------ | ------------------------------------------------------------------------- |
+   | Credencial | `credencial`             | Título, créditos, logro, justificación y criterios (solo la primera fila) |
+   | Cursos     | `cursos`                 | Un curso por fila                                                         |
+   | Bolsas     | `bolsas`                 | Grupos de cursos del menú lateral (opcional)                              |
 
 3. Con esos datos arma:
    - una pestaña por cada valor de la columna `Agrupador` de Cursos,
@@ -24,6 +24,8 @@ Qué columnas tiene cada hoja y qué se ve en la página según cómo se llenen:
    - la ficha de cada curso.
 
 Para usar otro Excel, publícalo en la web como CSV (Archivo → Compartir → Publicar en la web) y reemplaza las tres URL al inicio de `js/master.js`.
+
+Si la información no se puede cargar (hoja vacía, sin publicar o con columnas renombradas), la página muestra un aviso de error con un botón para reintentar; el detalle queda en la consola del navegador.
 
 ### Comportamiento del menú
 
@@ -53,10 +55,11 @@ Luego abre `http://localhost:<puerto>/credencial.html`.
 
 ## Dependencias
 
-Se cargan por CDN; no hay que instalar nada:
+Se carga por CDN; no hay que instalar nada:
 
 - [PapaParse 5.1.0](https://www.papaparse.com/): lectura de los CSV.
-- [lite-youtube](https://github.com/justinribeiro/lite-youtube): video embebido.
+
+El bloque de video comentado en `credencial.html` usa [lite-youtube](https://github.com/justinribeiro/lite-youtube); si se reactiva, hay que volver a cargar ese script.
 
 ## Flujo de trabajo
 
