@@ -15,7 +15,7 @@ const credencialCreditosElem = document.querySelector("#credencialCreditos");
 const credencialLogroElem = document.querySelector("#credencialLogro");
 const credencialJustificacionElem = document.querySelector("#credencialJustificacion");
 const credencialCriteriosElem = document.querySelector("#credencialCriterios");
-const labelsElem = document.querySelector("#labels");
+const tabsContainerElem = document.querySelector("#tabs-container");
 
 function init() {
   Promise.all([parseCsv(credencial), parseCsv(cursos), parseCsv(bolsas)])
@@ -36,9 +36,6 @@ function parseCsv(url) {
 }
 
 function printInfo(credencial, cursos, bolsas) {
-  let radios = "";
-  let contents = "";
-
   if (credencial?.length && cursos?.length) {
     credencialTituloElem.innerHTML = credencial[0].Nombre;
     credencialCreditosElem.innerHTML = credencial[0].Creditos;
@@ -47,18 +44,64 @@ function printInfo(credencial, cursos, bolsas) {
     credencialCriterios.innerHTML = credencial[0].Criterios;
 
     const cursosValidos = cursos.filter((curso) => curso.Nombre?.trim());
+    const agrupadores = agruparPor(cursosValidos, (curso) => curso.Agrupador?.trim() || "Otros cursos");
 
-    cursosValidos.forEach((curso, index) => {
-      radios += createRadio(index);
-      contents += createContent(index, curso);
-    });
-
-    insertBefore(labelsElem, radios);
-    insertAfter(labelsElem, contents);
-    labelsElem.innerHTML = createMenu(cursosValidos, bolsas ?? []);
-    checkradio();
+    tabsContainerElem.innerHTML = createAgrupadores(agrupadores, bolsas ?? []);
+    tabsContainerElem.addEventListener("change", mostrarPanelSeleccionado);
     hideLoader();
   }
+}
+
+/** Agrupa conservando el orden en que aparece cada clave por primera vez. */
+function agruparPor(lista, obtenerClave) {
+  const grupos = new Map();
+  lista.forEach((item) => {
+    const clave = obtenerClave(item);
+    if (!grupos.has(clave)) grupos.set(clave, []);
+    grupos.get(clave).push(item);
+  });
+  return [...grupos];
+}
+
+/**
+ * Pestañas horizontales: una por cada valor de la columna Agrupador.
+ * Cada pestaña tiene su propio menú lateral de cursos y bolsas.
+ */
+function createAgrupadores(agrupadores, bolsas) {
+  let labels = "";
+  let panels = "";
+
+  agrupadores.forEach(([nombre, cursosAgrupador], index) => {
+    const idAgrupador = `agrupador-${index}`;
+    const esPrimero = index === 0;
+
+    labels += createRadio(idAgrupador, "agrupadores", `panel-${idAgrupador}`, esPrimero);
+    labels += `<label for="${idAgrupador}">${nombre}</label>`;
+    panels += `
+      <div id="panel-${idAgrupador}" class="horizontal-tab-content" ${esPrimero ? "" : "hidden"}>
+        ${createCursosAgrupador(idAgrupador, cursosAgrupador, bolsas)}
+      </div>`;
+  });
+
+  // Con un solo agrupador la barra de pestañas no aporta nada.
+  return `
+    <div class="col-12 horizontal-tabs">
+      <div class="horizontal-tab-labels" ${agrupadores.length > 1 ? "" : "hidden"}>${labels}</div>
+      <div class="horizontal-tab-contents">${panels}</div>
+    </div>
+  `;
+}
+
+function createCursosAgrupador(idAgrupador, cursosAgrupador, bolsas) {
+  const items = cursosAgrupador.map((curso, index) => ({ id: `${idAgrupador}-curso-${index}`, curso }));
+  const contents = items.map(({ id, curso }, index) => createContent(id, curso, index !== 0)).join("");
+
+  return `
+    <div class="tabs row">
+      <div class="tab-labels col-4 p-r-3 m-b-3">${createMenu(items, bolsas, `cursos-${idAgrupador}`)}</div>
+      <div class="col-8">${contents}</div>
+    </div>
+  `;
 }
 
 /**
@@ -66,17 +109,17 @@ function printInfo(credencial, cursos, bolsas) {
  * los cursos sin bolsa se pintan como botón individual y los cursos de una
  * misma bolsa se agrupan en un desplegable, ubicado donde aparece su primer curso.
  */
-function createMenu(cursos, bolsas) {
+function createMenu(items, bolsas, nombreRadio) {
   const bolsasPorId = new Map(bolsas.map((bolsa) => [String(bolsa.id).trim(), bolsa]));
   const grupos = [];
   const gruposPorBolsa = new Map();
 
-  cursos.forEach((curso, index) => {
-    const idBolsa = String(curso.Bolsa ?? "").trim();
+  items.forEach((item) => {
+    const idBolsa = String(item.curso.Bolsa ?? "").trim();
     const bolsa = bolsasPorId.get(idBolsa);
 
     if (!bolsa) {
-      grupos.push({ bolsa: null, items: [{ index, curso }] });
+      grupos.push({ bolsa: null, items: [item] });
       return;
     }
 
@@ -85,23 +128,35 @@ function createMenu(cursos, bolsas) {
       gruposPorBolsa.set(idBolsa, grupo);
       grupos.push(grupo);
     }
-    gruposPorBolsa.get(idBolsa).items.push({ index, curso });
+    gruposPorBolsa.get(idBolsa).items.push(item);
   });
 
+  const idSeleccionado = items[0]?.id;
+  const createBoton = ({ id, curso }) =>
+    createRadio(id, nombreRadio, `contenido-${id}`, id === idSeleccionado) + createLabel(id, curso);
+
   return grupos
-    .map(({ bolsa, items }) =>
-      bolsa ? createBolsa(bolsa, items) : createLabel(items[0].index, items[0].curso)
-    )
+    .map(({ bolsa, items: itemsGrupo }) => {
+      if (!bolsa) return createBoton(itemsGrupo[0]);
+      // Si la bolsa contiene el curso seleccionado por defecto, se muestra abierta.
+      const abierta = itemsGrupo.some(({ id }) => id === idSeleccionado);
+      return createBolsa(bolsa, itemsGrupo.map(createBoton).join(""), abierta);
+    })
     .join("");
 }
 
-function createBolsa(bolsa, items) {
-  const labels = items.map(({ index, curso }) => createLabel(index, curso)).join("");
-  // Si la bolsa contiene el curso seleccionado por defecto, se muestra abierta.
-  const abierta = items.some(({ index }) => index === 0) ? "open" : "";
+/** Muestra el panel asociado al radio seleccionado y oculta los demás del mismo nivel. */
+function mostrarPanelSeleccionado(event) {
+  const panel = document.getElementById(event.target.dataset?.panel);
+  if (!panel) return;
+  for (const hermano of panel.parentElement.children) {
+    hermano.hidden = hermano !== panel;
+  }
+}
 
+function createBolsa(bolsa, botones, abierta) {
   return `
-    <details class="bolsa" ${abierta}>
+    <details class="bolsa" ${abierta ? "open" : ""}>
       <summary class="border">
         <div class="bolsa-info">
           <p class="bolsa-nombre">${bolsa.Nombre}</p>
@@ -113,15 +168,14 @@ function createBolsa(bolsa, items) {
           </svg>
         </span>
       </summary>
-      <div class="bolsa-cursos">${labels}</div>
+      <div class="bolsa-cursos">${botones}</div>
     </details>
   `;
 }
 
-function createContent(Id, curso) {
-  let contentId = Id + 1;
+function createContent(id, curso, oculto) {
   let content = `
-    <div id="content${contentId}" class="col-8 tab-content">
+    <div id="contenido-${id}" class="tab-content" ${oculto ? "hidden" : ""}>
               <h1 class="lined m-b-2">${curso.Nombre}</h1>
               <h2 class="icon left m-b-2"><img src="img/icons/icon-obtiene.png" alt=""> Descripción</h2>
               <p class="m-b-2">${curso.Descripcion}</p>
@@ -196,10 +250,9 @@ function createContent(Id, curso) {
   return content;
 }
 
-function createLabel(Id, curso) {
-  let labelId = Id + 1;
+function createLabel(id, curso) {
   let labelElement = `
-    <label for="tab${labelId}" class="border">
+    <label for="${id}" class="border">
                 <h5 class="number ${curso.Requisito} m-0">${curso.Orden}</h5>
                 <p>${curso.Nombre}</p>
                 <div class="actions">
@@ -217,24 +270,8 @@ function createLabel(Id, curso) {
   return labelElement;
 }
 
-function checkradio() {
-  const radioButtons = document.getElementsByName("tabs");
-  radioButtons[0].defaultChecked = true;
-}
-
-function insertBefore(el, htmlString) {
-  el.insertAdjacentHTML("beforebegin", htmlString);
-}
-
-function insertAfter(el, htmlString) {
-  el.insertAdjacentHTML("afterEnd", htmlString);
-}
-
-function createRadio(Id) {
-  let radioId = Id + 1;
-  let radioElement = `<input type="radio" id="tab${radioId}" name="tabs">`;
-
-  return radioElement;
+function createRadio(id, name, panelId, checked = false) {
+  return `<input type="radio" id="${id}" name="${name}" data-panel="${panelId}" ${checked ? "checked" : ""}>`;
 }
 
 function createLi(data) {
