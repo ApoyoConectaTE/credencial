@@ -55,6 +55,7 @@ function printInfo(credencial, cursos, bolsas) {
 
     tabsContainerElem.innerHTML = createAgrupadores(agrupadores, bolsas ?? []);
     tabsContainerElem.addEventListener("change", mostrarPanelSeleccionado);
+    tabsContainerElem.addEventListener("click", cerrarBolsasAlElegirCursoSuelto);
     hideLoader();
   }
 }
@@ -164,6 +165,20 @@ function mostrarPanelSeleccionado(event) {
   for (const hermano of panel.parentElement.children) {
     hermano.hidden = hermano !== panel;
   }
+}
+
+/**
+ * Al elegir un curso que no pertenece a ninguna bolsa, cierra las bolsas abiertas
+ * de su menú. Se escucha `click` (y no `change`) para que también funcione al
+ * volver a pulsar un curso que ya estaba seleccionado: el clic en su label se
+ * reenvía al radio, que es el `target` aquí.
+ */
+function cerrarBolsasAlElegirCursoSuelto(event) {
+  const radio = event.target;
+  if (!radio.matches?.('.tab-labels input[type="radio"]') || radio.closest(".bolsa")) return;
+  radio.closest(".tab-labels").querySelectorAll(".bolsa[open]").forEach((bolsa) => {
+    bolsa.open = false;
+  });
 }
 
 /**
