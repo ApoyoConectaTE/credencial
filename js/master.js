@@ -26,7 +26,10 @@ function init() {
 
   Promise.all([parseCsv(credencial), parseCsv(cursos), cargaBolsas])
     .then(([infoCredencial, infoCursos, infoBolsas]) => printInfo(infoCredencial, infoCursos, infoBolsas))
-    .catch((error) => console.error("Error cargando la información de la credencial:", error));
+    .catch((error) => {
+      console.error("Error cargando la información de la credencial:", error);
+      mostrarError();
+    });
 }
 
 function parseCsv(url) {
@@ -43,23 +46,26 @@ function parseCsv(url) {
 }
 
 function printInfo(credencial, cursos, bolsas) {
-  if (credencial?.length && cursos?.length) {
-    credencialTituloElem.innerHTML = credencial[0].Nombre;
-    credencialCreditosElem.innerHTML = credencial[0].Creditos;
-    credencialLogroElem.innerHTML = credencial[0].Logro;
-    credencialJustificacionElem.innerHTML = createLi(credencial[0].Justificacion);
-    credencialCriterios.innerHTML = credencial[0].Criterios;
-
-    const cursosValidos = cursos.filter((curso) => curso.Nombre?.trim());
-    const agrupadores = agruparPor(cursosValidos, (curso) => curso.Agrupador?.trim() || "Otros cursos");
-
-    tabsContainerElem.innerHTML = createAgrupadores(agrupadores, bolsas ?? []);
-    tabsContainerElem.addEventListener("change", mostrarPanelSeleccionado);
-    tabsContainerElem.addEventListener("click", cerrarBolsasAlElegirCursoSuelto);
-    // `toggle` no burbujea: se escucha en fase de captura para recibirlo de todas las bolsas.
-    tabsContainerElem.addEventListener("toggle", seleccionarCursoAlAbrirBolsa, true);
-    hideLoader();
+  // Sin estas dos hojas no hay nada que mostrar: se trata como error de carga.
+  if (!credencial?.length || !cursos?.length) {
+    throw new Error("La hoja Credencial o la hoja Cursos llegó vacía.");
   }
+
+  credencialTituloElem.innerHTML = credencial[0].Nombre;
+  credencialCreditosElem.innerHTML = credencial[0].Creditos;
+  credencialLogroElem.innerHTML = credencial[0].Logro;
+  credencialJustificacionElem.innerHTML = createLi(credencial[0].Justificacion);
+  credencialCriterios.innerHTML = credencial[0].Criterios;
+
+  const cursosValidos = cursos.filter((curso) => curso.Nombre?.trim());
+  const agrupadores = agruparPor(cursosValidos, (curso) => curso.Agrupador?.trim() || "Otros cursos");
+
+  tabsContainerElem.innerHTML = createAgrupadores(agrupadores, bolsas ?? []);
+  tabsContainerElem.addEventListener("change", mostrarPanelSeleccionado);
+  tabsContainerElem.addEventListener("click", cerrarBolsasAlElegirCursoSuelto);
+  // `toggle` no burbujea: se escucha en fase de captura para recibirlo de todas las bolsas.
+  tabsContainerElem.addEventListener("toggle", seleccionarCursoAlAbrirBolsa, true);
+  hideLoader();
 }
 
 /** Agrupa conservando el orden en que aparece cada clave por primera vez. */
@@ -332,6 +338,22 @@ function createLi(data) {
     liElements += `<li>${string}</li>`;
   });
   return liElements;
+}
+
+/**
+ * Reemplaza la animación de carga por un aviso de error con opción de reintentar,
+ * para que la página no se quede cargando indefinidamente.
+ */
+function mostrarError() {
+  loaderElem.classList.add("loader-error");
+  loaderElem.innerHTML = `
+    <div class="loader-error-mensaje" role="alert">
+      <p class="loader-error-titulo">No se pudo cargar la información de la credencial.</p>
+      <p>Intenta de nuevo en unos minutos. Si el problema continúa, avisa al equipo que administra la información.</p>
+      <button type="button" class="loader-error-boton">Reintentar</button>
+    </div>
+  `;
+  loaderElem.querySelector("button").addEventListener("click", () => location.reload());
 }
 
 function hideLoader() {

@@ -41,6 +41,45 @@
     }
   }
 
+  /* Aviso que reemplaza la animación cuando la información no se pudo cargar */
+  .loader.loader-error {
+    align-items: flex-start;
+    padding-top: 20vh;
+  }
+
+  .loader-error-mensaje {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap);
+    max-width: 32rem;
+    padding: 0 var(--gap);
+    text-align: center;
+  }
+
+  .loader-error-titulo {
+    font-weight: var(--font-weight-bold);
+    font-size: calc(var(--font-size) + 4px);
+  }
+
+  .loader-error-boton {
+    padding: 10px 20px;
+    border: 1px solid var(--color-primary);
+    background-color: var(--color-primary);
+    color: #ffffff;
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+    transition:
+      background-color 0.3s,
+      color 0.3s;
+
+    &:hover,
+    &:focus-visible {
+      background-color: #ffffff;
+      color: var(--color-primary);
+    }
+  }
+
   @keyframes animate {
     0% {
       background-color: var(--color-secondary);
