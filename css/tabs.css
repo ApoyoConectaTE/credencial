@@ -101,6 +101,9 @@
       border-bottom: 1px solid var(--color-primary);
       color: var(--color-primary);
       text-align: center;
+      /* El relleno tarda ~0.3s en llegar al texto y ~0.8s en cubrirlo (o liberarlo):
+         el color cambia en ese intervalo, tanto al abrir como al cerrar. */
+      transition: color 0.4s ease-in-out 0.3s;
 
       &::-webkit-details-marker {
         display: none;
@@ -143,7 +146,7 @@
         width: var(--flecha-size);
         height: var(--flecha-size);
         transform: none;
-        color: inherit;
+        color: var(--color-primary);
         border-left: 1px solid currentColor;
         border-bottom: 1px solid currentColor;
         /* Al cerrar, el relleno negro sale por la derecha al final:
@@ -168,6 +171,7 @@
 
         .arrow {
           transform: none;
+          color: #ffffff;
           /* Al abrir, el relleno entra por la derecha: la flecha cambia de inmediato. */
           transition: color 0.3s ease-in-out;
 

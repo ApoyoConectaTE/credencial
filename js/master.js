@@ -18,7 +18,13 @@ const credencialCriteriosElem = document.querySelector("#credencialCriterios");
 const tabsContainerElem = document.querySelector("#tabs-container");
 
 function init() {
-  Promise.all([parseCsv(credencial), parseCsv(cursos), parseCsv(bolsas)])
+  // Las bolsas son opcionales: si su hoja no carga, los cursos se pintan sin agrupar.
+  const cargaBolsas = parseCsv(bolsas).catch((error) => {
+    console.warn("No se pudieron cargar las bolsas; se muestran los cursos sin agrupar.", error);
+    return [];
+  });
+
+  Promise.all([parseCsv(credencial), parseCsv(cursos), cargaBolsas])
     .then(([infoCredencial, infoCursos, infoBolsas]) => printInfo(infoCredencial, infoCursos, infoBolsas))
     .catch((error) => console.error("Error cargando la información de la credencial:", error));
 }
@@ -28,7 +34,8 @@ function parseCsv(url) {
     Papa.parse(url, {
       download: true,
       header: true,
-      skipEmptyLines: true,
+      // "greedy" también descarta filas con solo separadores (",,"), que Sheets suele exportar.
+      skipEmptyLines: "greedy",
       complete: (result) => resolve(result.data),
       error: reject,
     });
@@ -110,13 +117,18 @@ function createCursosAgrupador(idAgrupador, cursosAgrupador, bolsas) {
  * misma bolsa se agrupan en un desplegable, ubicado donde aparece su primer curso.
  */
 function createMenu(items, bolsas, nombreRadio) {
-  const bolsasPorId = new Map(bolsas.map((bolsa) => [String(bolsa.id).trim(), bolsa]));
+  const bolsasPorId = new Map(
+    bolsas
+      .map((bolsa) => [String(bolsa.id ?? "").trim(), bolsa])
+      .filter(([id]) => id !== "")
+  );
   const grupos = [];
   const gruposPorBolsa = new Map();
 
   items.forEach((item) => {
     const idBolsa = String(item.curso.Bolsa ?? "").trim();
-    const bolsa = bolsasPorId.get(idBolsa);
+    // Un curso sin bolsa (o con una bolsa que no existe) se pinta como botón individual.
+    const bolsa = idBolsa ? bolsasPorId.get(idBolsa) : undefined;
 
     if (!bolsa) {
       grupos.push({ bolsa: null, items: [item] });
