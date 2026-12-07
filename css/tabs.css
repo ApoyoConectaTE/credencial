@@ -92,16 +92,30 @@
     margin: 0;
 
     summary {
+      --flecha-size: 30px;
+
       display: flex;
       align-items: center;
       min-height: 100px;
-      padding: var(--gap) calc(var(--gap) * 3) var(--gap) var(--gap);
+      padding: var(--gap) calc(var(--flecha-size) + var(--gap));
       border-bottom: 1px solid var(--color-primary);
-      background-color: var(--color-quaternary);
+      color: var(--color-primary);
       text-align: center;
 
       &::-webkit-details-marker {
         display: none;
+      }
+
+      /* Relleno negro al abrir, con la misma animación que los botones de curso */
+      &::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 0;
+        background-color: var(--color-primary);
+        transition: width 1s ease-in-out;
       }
 
       .bolsa-info {
@@ -119,13 +133,49 @@
         font-size: calc(var(--font-size) - 2px);
       }
 
+      /* Flecha enmarcada en un cuadro, arriba a la derecha */
       .arrow {
-        right: var(--gap);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        top: 0;
+        right: 0;
+        width: var(--flecha-size);
+        height: var(--flecha-size);
+        transform: none;
+        color: inherit;
+        border-left: 1px solid currentColor;
+        border-bottom: 1px solid currentColor;
+        /* Al cerrar, el relleno negro sale por la derecha al final:
+           se espera a que se retire antes de volver la flecha a negro. */
+        transition: color 0.3s ease-in-out 0.7s;
+
+        svg {
+          transition: transform 0.3s ease;
+        }
       }
     }
 
     &[open] {
       margin: 0;
+
+      > summary {
+        color: #ffffff;
+
+        &::before {
+          width: 100%;
+        }
+
+        .arrow {
+          transform: none;
+          /* Al abrir, el relleno entra por la derecha: la flecha cambia de inmediato. */
+          transition: color 0.3s ease-in-out;
+
+          svg {
+            transform: rotate(180deg);
+          }
+        }
+      }
     }
 
     .bolsa-cursos {
