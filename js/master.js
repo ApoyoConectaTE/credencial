@@ -56,6 +56,8 @@ function printInfo(credencial, cursos, bolsas) {
     tabsContainerElem.innerHTML = createAgrupadores(agrupadores, bolsas ?? []);
     tabsContainerElem.addEventListener("change", mostrarPanelSeleccionado);
     tabsContainerElem.addEventListener("click", cerrarBolsasAlElegirCursoSuelto);
+    // `toggle` no burbujea: se escucha en fase de captura para recibirlo de todas las bolsas.
+    tabsContainerElem.addEventListener("toggle", seleccionarCursoAlAbrirBolsa, true);
     hideLoader();
   }
 }
@@ -179,6 +181,24 @@ function cerrarBolsasAlElegirCursoSuelto(event) {
   radio.closest(".tab-labels").querySelectorAll(".bolsa[open]").forEach((bolsa) => {
     bolsa.open = false;
   });
+}
+
+/**
+ * Al abrir una bolsa se activa su primer curso, para que el menú no siga
+ * resaltando un curso de fuera. Si el curso activo ya está en la bolsa, se respeta.
+ */
+function seleccionarCursoAlAbrirBolsa(event) {
+  const bolsa = event.target;
+  if (!bolsa.matches?.(".bolsa") || !bolsa.open) return;
+  const menu = bolsa.closest(".tab-labels");
+  const activo = menu.querySelector('input[type="radio"]:checked');
+  if (activo && bolsa.contains(activo)) return;
+
+  const primero = bolsa.querySelector('input[type="radio"]');
+  if (!primero) return;
+  primero.checked = true;
+  // Asignar `checked` no dispara `change`: se emite para que se muestre su contenido.
+  primero.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
 /**
