@@ -4,6 +4,9 @@ const credencial =
 const cursos =
   "https://docs.google.com/spreadsheets/d/e/2PACX-1vRIk9-wyk1WyU_4lTWjLucuXSHAYXGsgu0gAhynPQXccaPfe6ANyGtcxPf1jcLDX0dA2Eb9OiE8N5T5/pub?gid=1938613270&single=true&output=csv";
 
+const bolsas =
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vRIk9-wyk1WyU_4lTWjLucuXSHAYXGsgu0gAhynPQXccaPfe6ANyGtcxPf1jcLDX0dA2Eb9OiE8N5T5/pub?gid=1748874256&single=true&output=csv";
+
 window.addEventListener("DOMContentLoaded", init);
 
 const loaderElem = document.querySelector(".loader");
@@ -14,56 +17,105 @@ const credencialJustificacionElem = document.querySelector("#credencialJustifica
 const credencialCriteriosElem = document.querySelector("#credencialCriterios");
 const labelsElem = document.querySelector("#labels");
 
-let infoCredencial;
-let infoCursos;
-
 function init() {
-  Papa.parse(credencial, {
-    download: true,
-    header: true,
-    complete: getInfoCredencial,
+  Promise.all([parseCsv(credencial), parseCsv(cursos), parseCsv(bolsas)])
+    .then(([infoCredencial, infoCursos, infoBolsas]) => printInfo(infoCredencial, infoCursos, infoBolsas))
+    .catch((error) => console.error("Error cargando la información de la credencial:", error));
+}
+
+function parseCsv(url) {
+  return new Promise((resolve, reject) => {
+    Papa.parse(url, {
+      download: true,
+      header: true,
+      skipEmptyLines: true,
+      complete: (result) => resolve(result.data),
+      error: reject,
+    });
   });
 }
 
-function getInfoCredencial(dataCredencial) {
-  Papa.parse(cursos, {
-    download: true,
-    header: true,
-    complete: getInfoCursos,
-  });
-
-  infoCredencial = dataCredencial.data;
-}
-
-function getInfoCursos(dataCursos) {
-  infoCursos = dataCursos.data;
-  printInfo(infoCredencial, infoCursos);
-}
-
-function printInfo(credencial, cursos) {
+function printInfo(credencial, cursos, bolsas) {
   let radios = "";
-  let labels = "";
   let contents = "";
 
-  if (credencial != null || cursos != null) {
+  if (credencial?.length && cursos?.length) {
     credencialTituloElem.innerHTML = credencial[0].Nombre;
     credencialCreditosElem.innerHTML = credencial[0].Creditos;
     credencialLogroElem.innerHTML = credencial[0].Logro;
     credencialJustificacionElem.innerHTML = createLi(credencial[0].Justificacion);
     credencialCriterios.innerHTML = credencial[0].Criterios;
 
-    for (let index = 0; index < credencial[0].Cursos; index++) {
+    const cursosValidos = cursos.filter((curso) => curso.Nombre?.trim());
+
+    cursosValidos.forEach((curso, index) => {
       radios += createRadio(index);
-      labels += createLabel(index, cursos[index]);
-      contents += createContent(index, cursos[index]);
-    }
+      contents += createContent(index, curso);
+    });
 
     insertBefore(labelsElem, radios);
     insertAfter(labelsElem, contents);
-    labelsElem.innerHTML = labels;
+    labelsElem.innerHTML = createMenu(cursosValidos, bolsas ?? []);
     checkradio();
     hideLoader();
   }
+}
+
+/**
+ * Construye el menú lateral respetando el orden de la hoja de cursos:
+ * los cursos sin bolsa se pintan como botón individual y los cursos de una
+ * misma bolsa se agrupan en un desplegable, ubicado donde aparece su primer curso.
+ */
+function createMenu(cursos, bolsas) {
+  const bolsasPorId = new Map(bolsas.map((bolsa) => [String(bolsa.id).trim(), bolsa]));
+  const grupos = [];
+  const gruposPorBolsa = new Map();
+
+  cursos.forEach((curso, index) => {
+    const idBolsa = String(curso.Bolsa ?? "").trim();
+    const bolsa = bolsasPorId.get(idBolsa);
+
+    if (!bolsa) {
+      grupos.push({ bolsa: null, items: [{ index, curso }] });
+      return;
+    }
+
+    if (!gruposPorBolsa.has(idBolsa)) {
+      const grupo = { bolsa, items: [] };
+      gruposPorBolsa.set(idBolsa, grupo);
+      grupos.push(grupo);
+    }
+    gruposPorBolsa.get(idBolsa).items.push({ index, curso });
+  });
+
+  return grupos
+    .map(({ bolsa, items }) =>
+      bolsa ? createBolsa(bolsa, items) : createLabel(items[0].index, items[0].curso)
+    )
+    .join("");
+}
+
+function createBolsa(bolsa, items) {
+  const labels = items.map(({ index, curso }) => createLabel(index, curso)).join("");
+  // Si la bolsa contiene el curso seleccionado por defecto, se muestra abierta.
+  const abierta = items.some(({ index }) => index === 0) ? "open" : "";
+
+  return `
+    <details class="bolsa" ${abierta}>
+      <summary class="border">
+        <div class="bolsa-info">
+          <p class="bolsa-nombre">${bolsa.Nombre}</p>
+          ${bolsa.Descripcion ? `<p class="bolsa-descripcion">${bolsa.Descripcion}</p>` : ""}
+        </div>
+        <span class="arrow">
+          <svg focusable="false" fill="currentColor" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"></path>
+          </svg>
+        </span>
+      </summary>
+      <div class="bolsa-cursos">${labels}</div>
+    </details>
+  `;
 }
 
 function createContent(Id, curso) {

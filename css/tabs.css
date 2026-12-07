@@ -90,6 +90,57 @@
   .tab-content {
     display: none;
   }
+
+  /* Agrupador de cursos por bolsa (desplegable) */
+  .bolsa {
+    margin: 0;
+
+    summary {
+      display: flex;
+      align-items: center;
+      min-height: 100px;
+      padding: var(--gap) calc(var(--gap) * 3) var(--gap) var(--gap);
+      border-bottom: 1px solid var(--color-primary);
+      background-color: var(--color-quaternary);
+      text-align: center;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      .bolsa-info {
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--gap) / 4);
+        width: 100%;
+      }
+
+      .bolsa-nombre {
+        font-weight: var(--font-weight-bold);
+      }
+
+      .bolsa-descripcion {
+        font-size: calc(var(--font-size) - 2px);
+      }
+
+      .arrow {
+        right: var(--gap);
+      }
+    }
+
+    &[open] {
+      margin: 0;
+    }
+
+    .bolsa-cursos {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+      margin-left: var(--gap);
+      padding: var(--gap) 0 0 var(--gap);
+      border-left: 2px solid var(--color-primary);
+    }
+  }
 }
 
 /* Show tab content when corresponding radio button is checked */
