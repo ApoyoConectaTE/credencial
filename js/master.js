@@ -152,7 +152,7 @@ function createMenu(items, bolsas, nombreRadio) {
       if (!bolsa) return createBoton(itemsGrupo[0]);
       // Si la bolsa contiene el curso seleccionado por defecto, se muestra abierta.
       const abierta = itemsGrupo.some(({ id }) => id === idSeleccionado);
-      return createBolsa(bolsa, itemsGrupo.map(createBoton).join(""), abierta);
+      return createBolsa(bolsa, itemsGrupo.map(createBoton).join(""), abierta, `bolsas-${nombreRadio}`);
     })
     .join("");
 }
@@ -166,9 +166,13 @@ function mostrarPanelSeleccionado(event) {
   }
 }
 
-function createBolsa(bolsa, botones, abierta) {
+/**
+ * Las bolsas de un mismo menú comparten `name`: el navegador mantiene abierta
+ * solo una a la vez (al abrir una, cierra la otra).
+ */
+function createBolsa(bolsa, botones, abierta, nombreGrupo) {
   return `
-    <details class="bolsa" ${abierta ? "open" : ""}>
+    <details class="bolsa" name="${nombreGrupo}" ${abierta ? "open" : ""}>
       <summary class="border">
         <div class="bolsa-info">
           <p class="bolsa-nombre">${bolsa.Nombre}</p>
